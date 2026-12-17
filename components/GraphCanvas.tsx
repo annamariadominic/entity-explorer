@@ -6,6 +6,15 @@ import type { GraphEdge, GraphNode, GraphPayload, NodeState } from "@/lib/types"
 
 const ForceGraph2D = dynamic(() => import("react-force-graph-2d"), { ssr: false });
 
+/**
+ * The force layout hands back the objects it was given, with positions added.
+ * `dynamic()` erases the library's generics, so callbacks receive its bare
+ * node and link shapes and are narrowed back to ours here.
+ */
+type RenderNode = GraphNode & { x: number; y: number };
+const asNode = (n: unknown) => n as RenderNode;
+const asEdge = (l: unknown) => l as GraphEdge;
+
 const TYPE_COLOR: Record<string, string> = {
   company: "#3b82f6",
   person: "#f59e0b",
@@ -57,17 +66,19 @@ export default function GraphCanvas(props: Props) {
         height={size.height}
         graphData={data}
         cooldownTicks={120}
-        linkColor={(link: any) =>
-          link.id === selectedEdgeId ? "#111827" : "rgba(107,114,128,0.45)"
+        linkColor={(l) =>
+          asEdge(l).id === selectedEdgeId ? "#111827" : "rgba(107,114,128,0.45)"
         }
-        linkWidth={(link: any) =>
-          link.id === selectedEdgeId ? 3 : Math.min(1 + (link.evidenceCount ?? 1) * 0.6, 4)
-        }
+        linkWidth={(l) => {
+          const link = asEdge(l);
+          return link.id === selectedEdgeId ? 3 : Math.min(1 + (link.evidenceCount ?? 1) * 0.6, 4);
+        }}
         linkDirectionalArrowLength={4}
         linkDirectionalArrowRelPos={0.98}
-        onLinkClick={(link: any) => props.onEdgeClick(link as GraphEdge)}
-        onNodeClick={(node: any) => props.onNodeClick(node as GraphNode)}
-        nodeCanvasObject={(node: any, ctx, globalScale) => {
+        onLinkClick={(l) => props.onEdgeClick(asEdge(l))}
+        onNodeClick={(n) => props.onNodeClick(asNode(n))}
+        nodeCanvasObject={(n, ctx, globalScale) => {
+          const node = asNode(n);
           const state = nodeStates[node.id] ?? "idle";
           const radius = node.isSeed ? 8 : 6;
 
@@ -120,7 +131,8 @@ export default function GraphCanvas(props: Props) {
             node.aliasCount > 0 ? `${node.name}  ·${node.aliasCount + 1} names` : node.name;
           ctx.fillText(label, node.x, node.y + radius + 2);
         }}
-        nodePointerAreaPaint={(node: any, color, ctx) => {
+        nodePointerAreaPaint={(n, color, ctx) => {
+          const node = asNode(n);
           ctx.fillStyle = color;
           ctx.beginPath();
           ctx.arc(node.x, node.y, 10, 0, 2 * Math.PI);
