@@ -15,7 +15,10 @@ export async function POST(req: Request) {
       .select("id, exploration_id, canonical_name, type, canonical_url, expanded_at")
       .eq("id", entityId)
       .single();
-    if (error || !entity) {
+    // "No rows" is a 404; anything else (an unreachable database, a bad key)
+    // is reported as itself rather than disguised as a missing entity.
+    if (error && error.code !== "PGRST116") throw new Error(error.message);
+    if (!entity) {
       return NextResponse.json({ error: "Entity not found" }, { status: 404 });
     }
 

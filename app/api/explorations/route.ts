@@ -35,7 +35,16 @@ export async function POST(req: Request) {
       .update({ seed_entity_id: entityId })
       .eq("id", exploration.id);
 
-    const parallelRunId = await createRun(seedName, seedType, null);
+    let parallelRunId: string;
+    try {
+      parallelRunId = await createRun(seedName, seedType, null);
+    } catch (err) {
+      // Research never started, so there is nothing to retry against: drop
+      // the exploration rather than leave a seed no run will ever close. The
+      // page reports the error and the form stays filled in to try again.
+      await db.from("explorations").delete().eq("id", exploration.id);
+      throw err;
+    }
     const { data: run, error: runError } = await db
       .from("runs")
       .insert({

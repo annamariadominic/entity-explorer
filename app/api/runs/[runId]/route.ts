@@ -17,16 +17,20 @@ export async function GET(
   ctx: { params: Promise<{ runId: string }> },
 ) {
   const { runId } = await ctx.params;
-  const db = serverClient();
+  // Created inside the try: a missing credential has to reach the page as a
+  // failed run with a reason, not as a bare 500 the page cannot read.
+  let db: ReturnType<typeof serverClient> | null = null;
 
   try {
+    db = serverClient();
     const { data: run, error } = await db
       .from("runs")
       .select("id, exploration_id, entity_id, parallel_run_id, status, error, created_at")
       .eq("id", runId)
       .single();
-    if (error || !run) {
-      return NextResponse.json({ error: "Run not found" }, { status: 404 });
+    if (error && error.code !== "PGRST116") throw new Error(error.message);
+    if (!run) {
+      return NextResponse.json({ status: "failed", error: "Run not found.", resolutions: [] }, { status: 404 });
     }
 
     if (run.status !== "pending") {
@@ -74,8 +78,10 @@ export async function GET(
 
     return NextResponse.json({
       status: "complete",
-      // Zero discovered entities is an empty leaf, not a failure.
-      empty: resolutions.length === 0,
+      // Research that drew no edge is an empty leaf, not a failure. A row that
+      // only names the subject itself resolves onto it and draws nothing, so
+      // counting resolutions would call that result non-empty.
+      empty: resolutions.every((r) => r.entityId === subject.id),
       resolutions,
     });
   } catch (err) {
@@ -83,14 +89,25 @@ export async function GET(
   }
 }
 
+/**
+ * Closes the run as failed and tells the page why. Recording the failure is
+ * best effort: when the database is what failed, the write fails too, and the
+ * page must still hear about it rather than poll a run that never settles.
+ */
 async function fail(
-  db: ReturnType<typeof serverClient>,
+  db: ReturnType<typeof serverClient> | null,
   runId: string,
   error: string,
 ) {
-  await db
-    .from("runs")
-    .update({ status: "failed", error, completed_at: new Date().toISOString() })
-    .eq("id", runId);
+  if (db) {
+    try {
+      await db
+        .from("runs")
+        .update({ status: "failed", error, completed_at: new Date().toISOString() })
+        .eq("id", runId);
+    } catch {
+      /* the response below still carries the original error */
+    }
+  }
   return NextResponse.json({ status: "failed", error, resolutions: [] });
 }
