@@ -234,6 +234,10 @@ export default function Home() {
   }
 
   const nodeById = (id: string) => graph?.nodes.find((n) => n.id === id);
+  // The panel reads the node from the current payload, not the copy taken at
+  // click time: a later expansion can merge a variant name into a node that is
+  // already selected, and the panel has to show the alias count stored now.
+  const panelNode = selectedNode ? (nodeById(selectedNode.id) ?? selectedNode) : null;
 
   return (
     <main className="flex h-screen flex-col bg-neutral-50 text-neutral-900">
@@ -318,26 +322,26 @@ export default function Home() {
             </div>
           )}
 
-          {selectedNode && (
+          {panelNode && (
             <div>
               <p className="text-xs uppercase tracking-wide text-neutral-500">
-                {selectedNode.type}
+                {panelNode.type}
               </p>
-              <p className="mt-1 text-lg font-medium">{selectedNode.name}</p>
-              {selectedNode.aliasCount > 0 && (
+              <p className="mt-1 text-lg font-medium">{panelNode.name}</p>
+              {panelNode.aliasCount > 0 && (
                 <p className="mt-2 rounded bg-blue-50 px-2 py-1 text-xs text-blue-800">
-                  Also discovered under {selectedNode.aliasCount} other{" "}
-                  {selectedNode.aliasCount === 1 ? "name" : "names"} — deduplicated to this node.
+                  Also discovered under {panelNode.aliasCount} other{" "}
+                  {panelNode.aliasCount === 1 ? "name" : "names"} — deduplicated to this node.
                 </p>
               )}
               <p className="mt-3 text-sm text-neutral-600">
-                {stateLabel(nodeStates[selectedNode.id] ?? (selectedNode.expanded ? "complete" : "idle"))}
+                {stateLabel(nodeStates[panelNode.id] ?? (panelNode.expanded ? "complete" : "idle"))}
               </p>
-              {errors[selectedNode.id] && (
+              {errors[panelNode.id] && (
                 <div className="mt-3">
-                  <p className="text-sm text-red-600">{errors[selectedNode.id]}</p>
+                  <p className="text-sm text-red-600">{errors[panelNode.id]}</p>
                   <button
-                    onClick={() => expand(selectedNode.id)}
+                    onClick={() => expand(panelNode.id)}
                     className="mt-2 rounded border border-neutral-300 px-3 py-1 text-sm"
                   >
                     Retry
