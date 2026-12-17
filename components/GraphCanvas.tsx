@@ -65,8 +65,17 @@ export default function GraphCanvas(props: Props) {
         }
         linkDirectionalArrowLength={4}
         linkDirectionalArrowRelPos={0.98}
-        onLinkClick={(link: any) => props.onEdgeClick(link as GraphEdge)}
-        onNodeClick={(node: any) => props.onNodeClick(node as GraphNode)}
+        // The library rewrites each link's `source` and `target` from ids into
+        // node objects, so the clicked link no longer matches GraphEdge. Hand
+        // back the payload's own edge (and node) instead of the mutated copy.
+        onLinkClick={(link: any) => {
+          const edge = graph.edges.find((e) => e.id === link.id);
+          if (edge) props.onEdgeClick(edge);
+        }}
+        onNodeClick={(node: any) => {
+          const original = graph.nodes.find((n) => n.id === node.id);
+          if (original) props.onNodeClick(original);
+        }}
         nodeCanvasObject={(node: any, ctx, globalScale) => {
           const state = nodeStates[node.id] ?? "idle";
           const radius = node.isSeed ? 8 : 6;
@@ -119,6 +128,20 @@ export default function GraphCanvas(props: Props) {
           const label =
             node.aliasCount > 0 ? `${node.name}  ·${node.aliasCount + 1} names` : node.name;
           ctx.fillText(label, node.x, node.y + radius + 2);
+
+          // The two settled states that are easy to confuse get words, not
+          // just colour: an empty leaf is a result, a failure needs a retry.
+          const note =
+            state === "failed"
+              ? "research failed · click to retry"
+              : state === "empty"
+                ? "no relationships found"
+                : null;
+          if (note) {
+            ctx.font = `${fontSize * 0.85}px ui-sans-serif, system-ui`;
+            ctx.fillStyle = state === "failed" ? "#b91c1c" : "#6b7280";
+            ctx.fillText(note, node.x, node.y + radius + 3 + fontSize);
+          }
         }}
         nodePointerAreaPaint={(node: any, color, ctx) => {
           ctx.fillStyle = color;

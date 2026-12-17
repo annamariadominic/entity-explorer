@@ -106,6 +106,12 @@ Other visual language:
 - The seed is drawn larger than the rest.
 - Unexpanded nodes have a dashed ring: there is another hop available.
 - A node being researched shows a sweeping arc.
+- A node whose research found nothing is an **empty leaf**: its normal colour,
+  labelled `no relationships found`. That is a result, not an error.
+- A node whose research failed is red, labelled `research failed · click to
+  retry`; clicking it (or Retry in the side panel) starts research again. The
+  reason, including credential and upstream errors, is shown in the header and
+  the side panel.
 - Edge width grows with the number of evidence rows behind it.
 - A node found under more than one name is labelled `·N names` (canonical name
   plus alias count). Selecting it states that it was resolved to this node.
