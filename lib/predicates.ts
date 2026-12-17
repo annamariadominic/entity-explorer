@@ -80,3 +80,28 @@ export function canonicalizeEdge(
 
   return { sourceId: source.id, targetId: target.id, predicate };
 }
+
+/**
+ * Each predicate as the verb phrase that sits between its two endpoints, so an
+ * edge reads as a sentence in the stored direction: `<source> <phrase>
+ * <target>`. The direction is the one the research prompt asks for and
+ * `canonicalizeEdge` preserves — "Stripe was founded by Patrick Collison",
+ * not the reverse. A Record rather than a lookup with a fallback, so adding a
+ * predicate without a phrase fails to compile.
+ */
+export const PREDICATE_PHRASES: Record<Predicate, string> = {
+  founded_by: "was founded by",
+  acquired: "acquired",
+  works_at: "works at",
+  subsidiary_of: "is a subsidiary of",
+  built_by: "was built by",
+  invested_in: "invested in",
+  partnered_with: "has partnered with",
+  competes_with: "competes with",
+  uses_technology: "uses",
+  related_to: "is related to",
+};
+
+export function describeRelationship(source: string, predicate: Predicate, target: string): string {
+  return `${source} ${PREDICATE_PHRASES[predicate] ?? "is related to"} ${target}`;
+}
